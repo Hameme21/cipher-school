@@ -1,0 +1,125 @@
+import http from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync, readFileSync, existsSync } from "node:fs";
+import { resolve, extname, sep, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { api } from "./api.mjs";
+const base = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
+  root = resolve(base, "public"),
+  data = process.env.CIPHER_DATA_DIR || resolve(base, ".data");
+mkdirSync(data, { recursive: true });
+const sqlite = new DatabaseSync(resolve(data, "campus.sqlite"));
+sqlite.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;");
+if (
+  !sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='users'",
+    )
+    .get()
+) {
+  sqlite.exec(
+    "BEGIN;" +
+      readFileSync(resolve(base, "drizzle/0000_campus.sql"), "utf8") +
+      "COMMIT;",
+  );
+}
+if (
+  !sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='service_requests'",
+    )
+    .get()
+) {
+  sqlite.exec(
+    "BEGIN;" +
+      readFileSync(resolve(base, "drizzle/0001_public_services.sql"), "utf8") +
+      "COMMIT;",
+  );
+}
+const db = {
+  prepare(query) {
+    const stmt = sqlite.prepare(query);
+    return {
+      bind(...args) {
+        return {
+          first: () => stmt.get(...args) ?? null,
+          run: () => stmt.run(...args),
+          all: () => ({ results: stmt.all(...args) }),
+        };
+      },
+    };
+  },
+};
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
+const port = Number(process.env.PORT || 3000);
+http
+  .createServer(async (req, res) => {
+    try {
+      const proto =
+        (req.headers["x-forwarded-proto"] || "http").split(",")[0].trim() ===
+        "https"
+          ? "https"
+          : "http";
+      const host = (
+        req.headers["x-forwarded-host"] ||
+        req.headers.host ||
+        "localhost:" + port
+      )
+        .split(",")[0]
+        .trim();
+      const url = new URL(req.url, proto + "://" + host);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+      if (url.pathname.startsWith("/api/")) {
+        let raw = "";
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 10000) {
+            res.writeHead(413).end();
+            return;
+          }
+        }
+        const request = new Request(url, {
+          method: req.method,
+          headers: req.headers,
+          body: ["GET", "HEAD"].includes(req.method) ? undefined : raw,
+        });
+        const result = await api(request, db, req.socket.remoteAddress);
+        res.writeHead(result.status, Object.fromEntries(result.headers));
+        res.end(await result.text());
+        return;
+      }
+      if (!["GET", "HEAD"].includes(req.method)) {
+        res.writeHead(405).end();
+        return;
+      }
+      const pathname = decodeURIComponent(url.pathname),
+        path = resolve(
+          root,
+          "." + (pathname === "/" ? "/index.html" : pathname),
+        );
+      if (
+        !path.startsWith(root + sep) ||
+        !existsSync(path) ||
+        !types[extname(path)]
+      ) {
+        res.writeHead(404).end("Page not found");
+        return;
+      }
+      const body = readFileSync(path);
+      res.writeHead(200, { "Content-Type": types[extname(path)] });
+      res.end(req.method === "HEAD" ? undefined : body);
+    } catch {
+      res.writeHead(500).end("Request could not be completed.");
+    }
+  })
+  .listen(port, "127.0.0.1", () =>
+    console.log("CipherSchool: http://localhost:" + port),
+  );

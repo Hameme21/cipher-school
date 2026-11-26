@@ -173,9 +173,9 @@ function drawPacket(ctx, path, fraction) {
 
 export function renderNetwork(container,{ onSelect, selected='workstation' }={}) {
   const root = document.createElement('div');
-  root.style.cssText = 'position:relative;width:100%;height:100%;min-width:0;overflow:hidden;isolation:isolate;background-color:#f6f8fc;background-image:radial-gradient(circle,#c4cde0 .85px,transparent 1px);background-size:16px 16px;';
+  root.className = 'network-root';
   const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%;';
+  canvas.className = 'network-canvas';
   canvas.setAttribute('aria-hidden','true');
   root.append(canvas);
   container.append(root);
@@ -192,10 +192,6 @@ export function renderNetwork(container,{ onSelect, selected='workstation' }={})
     for (const [key,button] of buttons) {
       const active = key===id;
       button.setAttribute('aria-pressed',String(active));
-      button.style.background = active ? '#eaf0ff' : '#ffffff';
-      button.style.color = active ? '#254dca' : '#35405c';
-      button.style.borderColor = active ? '#7995ea' : '#bfc9dc';
-      button.firstChild.style.background = active ? '#4166db' : '#a0aec8';
     }
   }
 
@@ -203,9 +199,9 @@ export function renderNetwork(container,{ onSelect, selected='workstation' }={})
   for (const device of devices) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.style.cssText = 'position:absolute;transform:translate(-50%,-50%);z-index:1;font:600 12px/1.1 ui-monospace,Consolas,monospace;display:inline-flex;align-items:center;gap:6px;border:1px solid;border-radius:5px;padding:6px 8px;white-space:nowrap;cursor:pointer;box-shadow:0 2px 4px rgba(36,53,97,.07);';
+    button.className = 'network-button';
     const indicator = document.createElement('span');
-    indicator.style.cssText = 'width:5px;height:5px;border-radius:50%;';
+    indicator.className = 'network-indicator';
     button.append(indicator,device.name);
     button.addEventListener('click',() => pick(device.id));
     buttons.set(device.id,button);

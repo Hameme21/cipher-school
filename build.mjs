@@ -10,7 +10,7 @@ function collect(dir,prefix=''){
  }
 }
 collect('public');
-const api=readFileSync('api.mjs','utf8');
+const api=readFileSync('backend/api.mjs','utf8');
 const handler=`
 export default {async fetch(request,env){
  try{
