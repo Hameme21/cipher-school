@@ -403,7 +403,9 @@
                 </div>
                 <pre id="service-output" aria-live="polite">
 Public security terminal ready.
-Try check dns example.com or type help.</pre
+Live DNS: check dns example.com
+Training reports: nmap demo or gobuster demo
+Type help for all commands.</pre
                 >
                 <form id="service-command">
                   <label for="svc-input">student ~ $</label>
@@ -531,8 +533,7 @@ Try check dns example.com or type help.</pre
             <div>
               <h1>Network defense lab</h1>
               <p>
-                Follow a request from the browser to the server in four guided
-                lessons.
+                Explore 12 lessons in network defense, access control, incident response, and recovery.
               </p>
             </div>
             <div class="level">
@@ -692,6 +693,8 @@ Try check dns example.com or type help.</pre
           </article>
           <section class="sources">
             <h3>Learning references</h3>
+<a href="https://tryhackme.com/path/outline/cybersecurity101" target="_blank" rel="noreferrer">TryHackMe · Cyber Security 101 learning path</a>
+<a href="https://fieldwork-rho-swart.vercel.app/" target="_blank" rel="noreferrer">Fieldwork · Security checklist</a>
             <a
               href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security"
               target="_blank"
@@ -976,7 +979,8 @@ Try check dns example.com or type help.</pre
         </svg>
         <span data-task></span>
       </div>
-      <button class="btn small blue">Check understanding</button>
+      <div class="case-exercise" hidden><output aria-live="polite"></output><button type="button" class="btn small outline"></button></div>
+      <button class="btn small blue" data-quiz>Check understanding</button>
     </template>
     <template id="panel-quiz">
       <div class="tinylabel">KNOWLEDGE CHECK</div>

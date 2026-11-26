@@ -10,7 +10,7 @@ function collect(dir,prefix=''){
  }
 }
 collect('public');
-const api=readFileSync('backend/api.mjs','utf8');
+const api = readFileSync('backend/dns.mjs','utf8') + '\n' + readFileSync('backend/api.mjs','utf8').replace('import { checkDomain } from "./dns.mjs";','');
 const handler=`
 export default {async fetch(request,env){
  try{

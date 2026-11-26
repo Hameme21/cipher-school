@@ -1,3 +1,4 @@
+import { cases } from "./cases.js";
 import { icon } from "./icons.js";
 import { renderNetwork } from "./network.js";
 const mdn =
@@ -68,6 +69,13 @@ const lessons = [
     source: cisa,
   },
 ];
+lessons.push(...cases);
+const foundationNotes = [
+  "The browser initiates an HTTPS connection. The firewall checks the traffic and the server returns the response. Each component sees a different part of the exchange.",
+  "A rule matches traffic attributes such as direction, protocol and port. Check its action and the default policy for unmatched traffic.",
+  "A response header instructs the browser how to handle content. Review allowed sources in context and test the policy with the resources the page requires.",
+  "A second independent factor reduces the risk from password theft. Two knowledge-based secrets still represent the same factor type.",
+];
 const devices = {
   workstation: [
     "Workstation",
@@ -101,11 +109,14 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
     disposed = false,
     quizResult = null,
     saving = false;
+  const applied = new Set();
   const guestKey = "cipher-guest-progress-v1";
   try {
     const local = JSON.parse(localStorage.getItem(guestKey) || "[]");
     if (!user && Array.isArray(local))
-      done = local.filter((x) => Number.isInteger(x) && x >= 0 && x < 4);
+      done = local.filter(
+        (x) => Number.isInteger(x) && x >= 0 && x < lessons.length,
+      );
   } catch {}
   host.replaceChildren(
     document.querySelector("#lab-shell").content.cloneNode(true),
@@ -133,14 +144,26 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
     view.setSelected(lessons[i].node);
     draw();
   }
+  function caseReport(cmd) {
+    const index = lessons.findIndex((item) => item.action && item.cmd === cmd);
+    if (index < 0) return "Unknown command. Type help.";
+    return (
+      "Training case: " +
+      lessons[index].title +
+      "\n" +
+      (applied.has(index) ? lessons[index].after : lessons[index].before)
+    );
+  }
   function draw() {
     if (disposed) return;
     const l = lessons[step];
     $(".lesson-count").innerHTML =
       "<span>" +
       done.length +
-      ' / 4 complete</span><b><i style="width:' +
-      25 * done.length +
+      " / " +
+      lessons.length +
+      ' complete</span><b><i style="width:' +
+      (100 * done.length) / lessons.length +
       '%"></i></b>';
     $(".lab-tabs").replaceChildren();
     for (const [name, ic] of [
@@ -180,11 +203,31 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
     );
     if (tab === "Lesson") {
       panel.querySelector(".tinylabel").textContent =
-        "LESSON " + String(step + 1).padStart(2, "0") + " / 04";
+        "LESSON " + String(step + 1).padStart(2, "0") + " / " + lessons.length;
       panel.querySelector("h3").textContent = l.title;
       panel.querySelector("p").textContent = l.text;
       panel.querySelector("[data-task]").textContent = l.task;
-      panel.querySelector("button").onclick = () => {
+      const exercise = panel.querySelector(".case-exercise");
+      exercise.hidden = !l.action;
+      if (l.action) {
+        const toggle = exercise.querySelector("button");
+        const update = () => {
+          toggle.textContent = applied.has(step) ? "Reset scenario" : l.action;
+          exercise.querySelector("output").textContent = applied.has(step)
+            ? l.after
+            : l.before;
+        };
+        toggle.onclick = () => {
+          if (applied.has(step)) applied.delete(step);
+          else {
+            applied.add(step);
+            activity.push(l.action);
+          }
+          update();
+        };
+        update();
+      }
+      panel.querySelector("[data-quiz]").onclick = () => {
         tab = "Quiz";
         draw();
       };
@@ -227,11 +270,11 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
         panel.querySelector(".quiz-feedback").textContent =
           quizResult === l.correct
             ? "Correct. " +
-              (step === 3 && done.length === 4
+              (done.length === lessons.length
                 ? "You completed this lab."
                 : "You identified the right control.")
             : "Try again. Revisit the lesson or inspect the diagram.";
-        if (quizResult === l.correct && step < 3) {
+        if (quizResult === l.correct && step < lessons.length - 1) {
           const b = document.createElement("button");
           b.className = "btn small blue";
           b.textContent = "Next lesson";
@@ -255,8 +298,15 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
           term.push(
             "$ " + cmd,
             cmd === "help"
-              ? Object.keys(outputs).concat(["help", "clear"]).join("\n")
-              : outputs[cmd] || "Unknown command. Type help.",
+              ? Object.keys(outputs)
+                  .concat(
+                    cases.map((item) => item.cmd),
+                    ["help", "clear"],
+                  )
+                  .join("\n")
+              : Object.hasOwn(outputs, cmd)
+                ? outputs[cmd]
+                : caseReport(cmd),
           );
           if (cmd.startsWith("inspect ") && devices[cmd.slice(8)]) {
             view.setSelected(cmd.slice(8));
@@ -268,11 +318,10 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
       };
     } else {
       panel.querySelector("h3").textContent = l.name;
-      panel.querySelector("p").textContent = l.task;
+      panel.querySelector("p").textContent = l.note || foundationNotes[step];
       const link = panel.querySelector("a");
       link.href = l.source;
-      link.textContent =
-        "Read the " + (step === 3 ? "CISA guide" : "MDN reference");
+      link.textContent = "Read the lesson reference";
       panel.querySelector(".activity").textContent =
         activity.slice(-3).join(" · ") ||
         "Your device inspections and lesson completions will appear here.";

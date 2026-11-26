@@ -1500,3 +1500,6 @@ dialog p {
 .network-button[aria-pressed="true"] .network-indicator {
   background: #4166db;
 }
+
+.case-exercise { margin: 1rem 0; padding: 1rem; background: #f4f6fb; border-radius: .5rem; }
+.case-exercise output { display:block; margin-bottom:.65rem; line-height:1.5; }

@@ -1,3 +1,4 @@
+import { checkDomain } from "./dns.mjs";
 const hex = (bytes) =>
   Array.from(new Uint8Array(bytes), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -61,7 +62,7 @@ async function throttle(db, key, limit, window) {
     .first();
   return count.count > limit;
 }
-export async function api(req, db, clientKey = "local") {
+export async function api(req, db, clientKey = "local", lookup = checkDomain) {
   const u = new URL(req.url),
     route = u.pathname.slice(5),
     post = req.method === "POST";
@@ -220,7 +221,7 @@ export async function api(req, db, clientKey = "local") {
   if (route === "progress") {
     if (!user) return reply({ error: "Log in to open School." }, 401);
     if (post) {
-      if (!Number.isInteger(body.step) || body.step < 0 || body.step > 3)
+      if (!Number.isInteger(body.step) || body.step < 0 || body.step >= 12)
         return reply({ error: "Unknown lesson." }, 400);
       await run(
         "INSERT OR IGNORE INTO progress VALUES(?,?)",
@@ -287,10 +288,25 @@ export async function api(req, db, clientKey = "local") {
     const cmd = String(body.command || "")
       .trim()
       .toLowerCase();
+    if (cmd === "nmap demo")
+      return reply({
+        output:
+          "SIMULATED SERVICE INVENTORY · school fixture\nweb-01   TCP 443   HTTPS   expected public service\nedge-01  TCP 22    SSH     management segment only\nEvidence: training inventory. No network scan was run.",
+      });
+    if (cmd === "gobuster demo")
+      return reply({
+        output:
+          "SIMULATED ROUTE INVENTORY · school fixture\n/         200   public homepage\n/staff    403   denied to guest\nCompare each response with the application’s access policy. No paths were requested.",
+      });
+    if (/^(nmap|gobuster|gobstur)(?:\s|$)/.test(cmd))
+      return reply({
+        output:
+          "Training reports use fixed data. Enter nmap demo or gobuster demo. For a live domain check use check dns <domain>.",
+      });
     if (cmd === "help")
       return reply({
         output:
-          "help                 List commands\ncheck dns <domain>   Look up SPF and DMARC public DNS records\nstatus               Show the selected website\nnpm install          Simulate training console setup\nclear                Clear this terminal",
+          "nmap demo            Read a simulated service inventory\ngobuster demo        Read a simulated route inventory\nhelp                 List commands\ncheck dns <domain>   Look up SPF and DMARC public DNS records\nstatus               Show the selected website\nnpm install          Simulate training console setup\nclear                Clear this terminal",
       });
     if (cmd === "npm install")
       return reply({ output: "Training console ready (simulated install)." });
@@ -298,7 +314,9 @@ export async function api(req, db, clientKey = "local") {
     if (cmd === "status")
       return reply({
         output:
-          "Public terminal ready. Website: " +
+          "Public terminal ready. DNS transport: " +
+          (lookup === checkDomain ? "HTTPS" : "operator SSH host") +
+          ". Website: " +
           (target ||
             "Enter a website in the form or use check dns example.com."),
       });
@@ -319,39 +337,14 @@ export async function api(req, db, clientKey = "local") {
         429,
       );
     const domain = new URL(website).hostname;
-    async function records(host, prefix) {
-      const res = await fetch(
-        "https://dns.google/resolve?type=TXT&name=" + encodeURIComponent(host),
-        { signal: AbortSignal.timeout(7000) },
-      );
-      if (!res.ok) throw Error();
-      const data = await res.json();
-      if (![0, 3].includes(data.Status)) throw Error();
-      return (
-        (data.Answer || [])
-          .filter((r) => r.type === 16)
-          .map((r) => r.data.replaceAll('"', ""))
-          .find((r) => r.toLowerCase().startsWith(prefix)) ||
-        "No matching record at this hostname."
-      );
-    }
     try {
-      const [spf, dmarc] = await Promise.all([
-        records(domain, "v=spf1"),
-        records("_dmarc." + domain, "v=dmarc1"),
-      ]);
-      return reply({
-        output:
-          domain +
-          " · public DNS\nSPF: " +
-          spf +
-          "\nDMARC: " +
-          dmarc +
-          "\n\nRecords apply to this hostname. Parent-domain policies may also apply.",
-      });
+      return reply({ output: await lookup(domain) });
     } catch {
       return reply(
-        { error: "The public DNS resolver is unavailable. Please retry." },
+        {
+          error:
+            "The DNS check could not reach its configured service. Please retry.",
+        },
         503,
       );
     }

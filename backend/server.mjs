@@ -1,3 +1,4 @@
+import { createSshLookup } from "./ssh-lookup.mjs";
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync, existsSync } from "node:fs";
@@ -58,6 +59,9 @@ const types = {
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
 };
+const lookup = process.env.CIPHER_SSH_HOST
+  ? createSshLookup(process.env.CIPHER_SSH_HOST)
+  : undefined;
 const port = Number(process.env.PORT || 3000);
 http
   .createServer(async (req, res) => {
@@ -91,7 +95,7 @@ http
           headers: req.headers,
           body: ["GET", "HEAD"].includes(req.method) ? undefined : raw,
         });
-        const result = await api(request, db, req.socket.remoteAddress);
+        const result = await api(request, db, req.socket.remoteAddress, lookup);
         res.writeHead(result.status, Object.fromEntries(result.headers));
         res.end(await result.text());
         return;
