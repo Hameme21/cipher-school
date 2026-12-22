@@ -6,9 +6,20 @@
   "scripts": {
     "start": "node backend/server.mjs",
     "dev": "node --watch backend/server.mjs",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "build:viewer": "esbuild graphics/renderer.js --bundle --minify --format=esm --outfile=public/vendor/renderer.js",
+    "prebuild": "npm run build:viewer",
+    "prestart": "npm run build:viewer",
+    "predev": "npm run build:viewer",
+    "test": "node --test tests/academy.test.mjs"
   },
   "engines": {
     "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.11"
   }
 }

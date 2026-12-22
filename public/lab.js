@@ -1,13 +1,15 @@
+import { modules } from "./curriculum.js";
 import { cases } from "./cases.js";
 import { icon } from "./icons.js";
 import { renderNetwork } from "./network.js";
+import { createSandboxShell } from "./sandbox-shell.js";
 const mdn =
   "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security";
 const csp =
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy";
 const cisa =
   "https://www.cisa.gov/sites/default/files/2024-09/Secure-Our-World-MFA-Tip-Sheet.pdf";
-const lessons = [
+export const lessons = [
   {
     name: "Meet the network",
     node: "workstation",
@@ -98,8 +100,11 @@ const outputs = {
     "Training account policy\nFirst factor: password\nSecond factor: security key",
   "npm install": "Training tools ready. Simulated install complete.",
 };
-export function mountLab(host, { full = false, user, api, login, toast }) {
-  let step = 0,
+export function mountLab(
+  host,
+  { initialStep = 0, user, api, toast, onRecord, onSimulation },
+) {
+  let step = initialStep,
     tab = "Lesson",
     done = [],
     view,
@@ -107,8 +112,18 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
     activity = [],
     term = [],
     disposed = false,
-    quizResult = null,
     saving = false;
+  const labShell = createSandboxShell();
+  let answers = [null, null],
+    page = 0,
+    submitted = false,
+    attemptId = crypto.randomUUID();
+  function resetQuiz() {
+    answers = [null, null];
+    page = 0;
+    submitted = false;
+    attemptId = crypto.randomUUID();
+  }
   const applied = new Set();
   const guestKey = "cipher-guest-progress-v1";
   try {
@@ -137,8 +152,8 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
   $("[data-reset]").onclick = () => view.reset();
   function go(i) {
     step = i;
+    resetQuiz();
     tab = "Lesson";
-    quizResult = null;
     selected = "";
     $(".device-note").hidden = true;
     view.setSelected(lessons[i].node);
@@ -207,6 +222,17 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
       panel.querySelector("h3").textContent = l.title;
       panel.querySelector("p").textContent = l.text;
       panel.querySelector("[data-task]").textContent = l.task;
+      const objective = document.createElement("p");
+      objective.className = "lesson-objective";
+      objective.textContent = "Objective · " + modules[step].objective;
+      panel.querySelector("h3").after(objective);
+      if (onSimulation) {
+        const explore = document.createElement("button");
+        explore.className = "btn outline small";
+        explore.textContent = "Open 3D simulation";
+        explore.onclick = () => onSimulation(modules[step].simulation);
+        panel.append(explore);
+      }
       const exercise = panel.querySelector(".case-exercise");
       exercise.hidden = !l.action;
       if (l.action) {
@@ -232,82 +258,171 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
         draw();
       };
     } else if (tab === "Quiz") {
-      panel.querySelector("h3").textContent = l.q;
-      l.answers.forEach((a, i) => {
+      const module = modules[step],
+        questions = [
+          {
+            question: l.q,
+            answers: l.answers,
+            correct: l.correct,
+            explanation: module.explanation,
+          },
+          module.checkpoint,
+        ],
+        current = questions[page];
+      panel.querySelector(".tinylabel").textContent =
+        "QUESTION " + (page + 1) + " OF 2";
+      panel.querySelector("h3").textContent = current.question;
+      const button = (label, action, parent = panel) => {
         const b = document.createElement("button");
+        b.className = "btn outline small";
+        b.textContent = label;
+        b.onclick = action;
+        parent.append(b);
+        return b;
+      };
+      current.answers.forEach((answer, i) => {
+        const b = button(
+          answer,
+          () => {
+            answers[page] = i;
+            draw();
+          },
+          panel.querySelector(".answers"),
+        );
         b.className =
           "answer" +
-          (quizResult === i
-            ? i === l.correct
-              ? " correct"
-              : " incorrect"
+          (answers[page] === i
+            ? submitted
+              ? i === current.correct
+                ? " correct"
+                : " incorrect"
+              : " chosen"
             : "");
-        b.textContent = a;
-        b.onclick = async () => {
-          if (saving) return;
-          quizResult = i;
+        b.setAttribute("aria-pressed", String(answers[page] === i));
+        b.disabled = submitted || saving;
+      });
+      if (submitted) {
+        const score = questions.reduce(
+          (n, q, i) => n + Number(answers[i] === q.correct),
+          0,
+        );
+        panel.querySelector(".quiz-feedback").textContent =
+          "Score " +
+          score +
+          "/2. " +
+          (answers[page] === current.correct
+            ? "Correct. "
+            : "Correct answer: " + current.answers[current.correct] + ". ") +
+          current.explanation;
+      }
+      const controls = document.createElement("div");
+      controls.className = "actions quiz-actions";
+      panel.append(controls);
+      button(
+        page ? "Previous question" : "Next question",
+        () => {
+          page = 1 - page;
           draw();
-          if (i === l.correct && !done.includes(step)) {
+        },
+        controls,
+      );
+      if (submitted) {
+        button(
+          "Retry quiz",
+          () => {
+            resetQuiz();
+            draw();
+          },
+          controls,
+        );
+        if (step < lessons.length - 1)
+          button("Next lesson", () => go(step + 1), controls);
+      } else if (page === 1) {
+        const submit = button(
+          saving ? "Saving…" : "Submit quiz",
+          async () => {
+            if (saving || answers.includes(null)) return;
             saving = true;
+            const submitting = attemptId;
+            const lessonStep = step;
             try {
-              const next = user
-                ? (await api("progress", { step })).steps
-                : [...done, step];
-              done = next;
-              if (!user) localStorage.setItem(guestKey, JSON.stringify(done));
-              activity.push("Completed " + l.name);
-              draw();
-            } catch (e) {
-              toast(e.message);
+              if (user) {
+                const result = await api("quiz", {
+                  step: lessonStep,
+                  answers: [...answers],
+                  attemptId,
+                });
+                onRecord?.(result);
+                if (disposed) return;
+                done = result.steps;
+              } else if (
+                questions.every((q, i) => answers[i] === q.correct) &&
+                !done.includes(step)
+              ) {
+                done = [...done, step];
+                localStorage.setItem(guestKey, JSON.stringify(done));
+              }
+              if (submitting === attemptId) {
+                submitted = true;
+                activity.push("Reviewed quiz for " + l.name);
+              }
+            } catch (error) {
+              toast(error.message);
             } finally {
               saving = false;
+              draw();
             }
-          }
-        };
-        panel.querySelector(".answers").append(b);
-      });
-      if (quizResult !== null) {
-        panel.querySelector(".quiz-feedback").textContent =
-          quizResult === l.correct
-            ? "Correct. " +
-              (done.length === lessons.length
-                ? "You completed this lab."
-                : "You identified the right control.")
-            : "Try again. Revisit the lesson or inspect the diagram.";
-        if (quizResult === l.correct && step < lessons.length - 1) {
-          const b = document.createElement("button");
-          b.className = "btn small blue";
-          b.textContent = "Next lesson";
-          b.onclick = () => go(step + 1);
-          panel.append(b);
-        }
+          },
+          controls,
+        );
+        submit.disabled = saving || answers.includes(null);
       }
     } else if (tab === "Terminal") {
       panel.querySelector("code").textContent = l.cmd;
+      const promptLabel = panel.querySelector("label");
+      promptLabel.textContent = labShell.prompt();
       const log = panel.querySelector("pre");
       log.textContent = term.join("\n");
       log.scrollTop = log.scrollHeight;
       panel.querySelector("form").onsubmit = (e) => {
         e.preventDefault();
         const input = panel.querySelector("input"),
-          cmd = input.value.trim().toLowerCase();
-        if (!cmd) return;
+          raw = input.value.trim(),
+          cmd = raw.toLowerCase();
+        if (!raw) return;
         input.value = "";
         if (cmd === "clear") term = [];
         else {
-          term.push(
-            "$ " + cmd,
-            cmd === "help"
-              ? Object.keys(outputs)
-                  .concat(
-                    cases.map((item) => item.cmd),
-                    ["help", "clear"],
-                  )
-                  .join("\n")
-              : Object.hasOwn(outputs, cmd)
-                ? outputs[cmd]
-                : caseReport(cmd),
-          );
+          const currentPrompt = labShell.prompt();
+          let replyText;
+          if (cmd === "help") {
+            replyText = Object.keys(outputs)
+              .concat(
+                cases.map((item) => item.cmd),
+                [
+                  "pwd",
+                  "whoami",
+                  "ls [-la] [path]",
+                  "cd <dir>",
+                  "mkdir [-p] <dir>",
+                  "ping [-c 1..4] <host>",
+                  "cat <file>",
+                  "touch <file>",
+                  "help",
+                  "clear",
+                ],
+              )
+              .join("\n");
+          } else if (labShell.hasCommand(raw)) {
+            replyText = labShell.run(raw);
+            promptLabel.textContent = labShell.prompt();
+          } else if (Object.hasOwn(outputs, cmd)) {
+            replyText = outputs[cmd];
+          } else {
+            replyText = caseReport(cmd);
+          }
+          term.push(currentPrompt + " " + raw);
+          if (replyText) term.push(replyText);
           if (cmd.startsWith("inspect ") && devices[cmd.slice(8)]) {
             view.setSelected(cmd.slice(8));
             showDevice(cmd.slice(8));
@@ -322,6 +437,32 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
       const link = panel.querySelector("a");
       link.href = l.source;
       link.textContent = "Read the lesson reference";
+      for (const paragraph of modules[step].notes) {
+        const p = document.createElement("p");
+        p.textContent = paragraph;
+        link.before(p);
+      }
+      const glossary = document.createElement("details"),
+        title = document.createElement("summary");
+      title.textContent = "Glossary";
+      glossary.append(title);
+      for (const [term, definition] of modules[step].terms) {
+        const p = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = term + " · ";
+        p.append(strong, definition);
+        glossary.append(p);
+      }
+      link.before(glossary);
+      for (const [label, url] of modules[step].references) {
+        const ref = document.createElement("a");
+        ref.className = "text-link extra-source";
+        ref.textContent = label;
+        ref.href = url;
+        ref.target = "_blank";
+        ref.rel = "noreferrer";
+        link.after(ref);
+      }
       panel.querySelector(".activity").textContent =
         activity.slice(-3).join(" · ") ||
         "Your device inspections and lesson completions will appear here.";
@@ -331,7 +472,7 @@ export function mountLab(host, { full = false, user, api, login, toast }) {
   if (user)
     api("progress")
       .then((r) => {
-        done = r.steps;
+        done = [...new Set([...done, ...r.steps])];
         draw();
       })
       .catch((e) => toast(e.message));

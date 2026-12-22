@@ -1,4 +1,5 @@
 import { checkDomain } from "./dns.mjs";
+import { createSandboxShell } from "../public/sandbox-shell.js";
 const hex = (bytes) =>
   Array.from(new Uint8Array(bytes), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -82,7 +83,8 @@ export async function api(req, db, clientKey = "local", lookup = checkDomain) {
     if (raw.length > 10000) return reply({ error: "Request too large." }, 413);
     try {
       body = JSON.parse(raw);
-      if (!body || typeof body !== "object") throw Error();
+      if (!body || typeof body !== "object" || Array.isArray(body))
+        throw Error();
     } catch {
       return reply({ error: "Invalid form data." }, 400);
     }
@@ -218,6 +220,53 @@ export async function api(req, db, clientKey = "local", lookup = checkDomain) {
     return reply({ ok: true }, 200, { "Set-Cookie": cookie("", 0) });
   }
 
+  if (route === "quiz") {
+    if (!user) return reply({ error: "Log in to view your quiz record." }, 401);
+    if (post) {
+      const { step, answers, attemptId } = body;
+      if (
+        !Number.isInteger(step) ||
+        step < 0 ||
+        step > 11 ||
+        !Array.isArray(answers) ||
+        answers.length !== 2 ||
+        answers.some((a) => !Number.isInteger(a) || a < 0 || a > 2) ||
+        typeof attemptId !== "string" ||
+        !/^[a-f0-9-]{36}$/.test(attemptId)
+      )
+        return reply(
+          { error: "Complete both questions before submitting." },
+          400,
+        );
+      if (await throttle(db, "quiz:" + user.id, 100, 600000))
+        return reply({ error: "Please try again in ten minutes." }, 429);
+      const first = [0, 1, 2, 1, 1, 2, 0, 1, 2, 0, 1, 2],
+        checkpoint = [1, 2, 0, 2, 0, 1, 2, 0, 1, 2, 0, 1];
+      const score =
+        Number(answers[0] === first[step]) +
+        Number(answers[1] === checkpoint[step]);
+      await run(
+        "INSERT OR IGNORE INTO quiz_attempts VALUES(?,?,?,?,?)",
+        user.id,
+        attemptId,
+        step,
+        score,
+        new Date().toISOString(),
+      );
+    }
+    const [scores, recent, progress] = await Promise.all([
+      all(
+        "SELECT step,MAX(score) AS best,COUNT(*) AS attempts FROM quiz_attempts WHERE user_id=? GROUP BY step",
+        user.id,
+      ),
+      all(
+        "SELECT step,score,submitted_at FROM quiz_attempts WHERE user_id=? ORDER BY submitted_at DESC LIMIT 5",
+        user.id,
+      ),
+      all("SELECT step FROM progress WHERE user_id=? ORDER BY step", user.id),
+    ]);
+    return reply({ scores, recent, steps: progress.map((row) => row.step) });
+  }
   if (route === "progress") {
     if (!user) return reply({ error: "Log in to open School." }, 401);
     if (post) {
@@ -285,9 +334,12 @@ export async function api(req, db, clientKey = "local", lookup = checkDomain) {
     return reply({ id, website, created }, 201);
   }
   if (route === "terminal" && post) {
-    const cmd = String(body.command || "")
-      .trim()
-      .toLowerCase();
+    const rawCmd = String(body.command || "").trim();
+    const cmd = rawCmd.toLowerCase();
+    const sandbox = createSandboxShell();
+    if (sandbox.hasCommand(rawCmd)) {
+      return reply({ output: sandbox.run(rawCmd) });
+    }
     if (cmd === "nmap demo")
       return reply({
         output:
@@ -306,7 +358,7 @@ export async function api(req, db, clientKey = "local", lookup = checkDomain) {
     if (cmd === "help")
       return reply({
         output:
-          "nmap demo            Read a simulated service inventory\ngobuster demo        Read a simulated route inventory\nhelp                 List commands\ncheck dns <domain>   Look up SPF and DMARC public DNS records\nstatus               Show the selected website\nnpm install          Simulate training console setup\nclear                Clear this terminal",
+          "pwd                  Print working sandbox directory\nwhoami               Show current sandbox user\nls [-la] [path]      List sandbox files and folders\ncd <dir>             Change sandbox directory\nmkdir [-p] <dir>     Create a sandbox directory\ncat <file>           Read a sandbox file\ntouch <file>         Create an empty sandbox file\nping [-c 1..4] <host> Simulated reachability check (edge-01, web-01, example.com)\nnmap demo            Read a simulated service inventory\ngobuster demo        Read a simulated route inventory\ncheck dns <domain>   Look up SPF and DMARC public DNS records\nstatus               Show the selected website\nnpm install          Simulate training console setup\nhelp                 List commands\nclear                Clear this terminal",
       });
     if (cmd === "npm install")
       return reply({ output: "Training console ready (simulated install)." });

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#fbfaf8" />
+    <meta name="theme-color" content="#0a101c" />
     <title>CipherSchool — Hands-on cybersecurity</title>
     <meta
       name="description"
@@ -11,17 +11,16 @@
     />
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="academy.css" />
   </head>
   <body>
+    <canvas id="network-landscape" aria-hidden="true"></canvas>
     <a class="skip" href="#content">Skip to content</a>
     <header class="site-header">
       <div class="nav-wrap">
         <a class="wordmark" href="#home" aria-label="CipherSchool home">
           <img src="assets/mark.svg" alt="" />
-          <span>
-            Cipher
-            <span class="brand-light">School</span>
-          </span>
+          <span>Cipher<span class="brand-light">School</span></span>
         </a>
         <nav aria-label="Main navigation" id="nav">
           <a href="#home">Home</a>
@@ -30,7 +29,14 @@
           <a href="#about">About</a>
         </nav>
         <div class="account-nav" id="account-nav">
-          <button class="login-link" data-auth="login" data-guest>
+          <button
+            id="theme-toggle"
+            class="iconbtn theme-toggle"
+            aria-label="Switch color theme"
+            title="Switch color theme"
+          >
+            ◐</button
+          ><button class="login-link" data-auth="login" data-guest>
             Log in
           </button>
           <button class="btn blue nav-cta" data-auth="signup" data-guest>
@@ -66,39 +72,20 @@
     <main id="content" tabindex="-1">
       <!-- Home -->
       <div data-page="home">
-        <section class="hero">
-          <div class="hero-grid"></div>
+        <section class="hero academy-hero">
           <div class="wrap hero-inner">
             <div class="hero-copy">
-              <div class="hero-tag">
-                <svg
-                  aria-hidden="true"
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="2.5" y="4" width="19" height="16" rx="3" />
-                  <path d="m6 9 3 3-3 3m6 0h5" />
-                </svg>
-                HANDS-ON CYBERSECURITY SCHOOL
+              <div class="academy-kicker">
+                <span class="signal"></span> CYBER DEFENSE ACADEMY
               </div>
-              <h1>
-                Cybersecurity,
-                <br />
-                <em>by doing.</em>
-              </h1>
+              <h1>Cybersecurity,<br /><em>in practice.</em></h1>
               <p>
-                Build your defense skills in interactive labs. Explore networks,
-                practice in the terminal, and secure your own website.
+                Step inside a 3D network, investigate security incidents, and
+                build the skills to defend real systems.
               </p>
               <div class="actions">
-                <a class="btn blue" href="#school">
-                  <svg
+                <a class="btn blue" href="#school"
+                  ><svg
                     aria-hidden="true"
                     width="18"
                     height="18"
@@ -113,10 +100,9 @@
                       d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"
                     />
                   </svg>
-                  Enter the school
-                </a>
-                <a class="btn outline" href="#services">
-                  <svg
+                  Enter the academy</a
+                ><a class="btn outline" href="#services"
+                  ><svg
                     aria-hidden="true"
                     width="18"
                     height="18"
@@ -130,115 +116,225 @@
                     <rect x="2.5" y="4" width="19" height="16" rx="3" />
                     <path d="m6 9 3 3-3 3m6 0h5" />
                   </svg>
-                  Explore services
-                </a>
+                  Open terminal</a
+                >
               </div>
             </div>
-            <div class="hero-art">
-              <img
-                src="assets/campus.webp"
-                fetchpriority="high"
-                width="1536"
-                height="1024"
-                alt="Isometric campus with a student workstation, blue server racks, and an orange firewall"
-              />
-              <span class="model-label">
-                <i></i>
-                Network sandbox
-              </span>
-              <button
-                class="motion-btn"
-                aria-label="Pause campus animation"
-                title="Pause campus animation"
-              >
-                <svg
-                  aria-hidden="true"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+            <div class="hero-console">
+              <div class="console-caption">
+                <span class="instrument"><i></i><i></i><i></i></span> NETWORK
+                SANDBOX <span class="console-format">3D VIEW</span>
+              </div>
+              <div class="hero-stage" id="hero-stage"></div>
+              <div class="scene-caption">
+                <span><i class="signal"></i> Cyber defense network</span
+                ><button
+                  class="motion-btn"
+                  aria-label="Pause scene animation"
+                  title="Pause scene animation"
                 >
-                  <path d="M8 5v14M16 5v14" />
-                </svg>
-              </button>
+                  <svg
+                    aria-hidden="true"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M8 5v14M16 5v14" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
         </section>
-        <div class="feature-strip">
-          <div class="wrap strip-inner">
-            <div class="strip-item">
-              <div class="strip-icon">
-                <svg
-                  aria-hidden="true"
-                  width="25"
-                  height="25"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path
-                    d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10m-4.5-17.5 9 5"
-                  />
-                </svg>
-              </div>
-              <div>
-                <strong>Interactive simulations</strong>
-                <span>Explore a working network model.</span>
-              </div>
+        <section class="academy-metrics" aria-label="Academy overview">
+          <div class="wrap metric-row">
+            <div>
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"
+                /></svg
+              ><strong>12</strong><span>Guided lessons</span>
             </div>
-            <div class="strip-item">
-              <div class="strip-icon">
-                <svg
-                  aria-hidden="true"
-                  width="25"
-                  height="25"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="2.5" y="4" width="19" height="16" rx="3" />
-                  <path d="m6 9 3 3-3 3m6 0h5" />
-                </svg>
-              </div>
-              <div>
-                <strong>Terminal practice</strong>
-                <span>Learn commands in a sandbox.</span>
-              </div>
+            <div>
+              <svg
+                aria-hidden="true"
+                width="23"
+                height="23"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10m-4.5-17.5 9 5"
+                /></svg
+              ><strong>11</strong><span>3D simulations</span>
             </div>
-            <div class="strip-item">
-              <div class="strip-icon">
-                <svg
-                  aria-hidden="true"
-                  width="25"
-                  height="25"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z" />
-                  <path d="m8.5 12 2.5 2.5 4.5-5" />
-                </svg>
-              </div>
-              <div>
-                <strong>Website assessments</strong>
-                <span>Review your website’s defenses.</span>
-              </div>
+            <div>
+              <svg
+                aria-hidden="true"
+                width="23"
+                height="23"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m12 3 10 5-10 5L2 8zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg
+              ><strong>03</strong><span>Learning paths</span>
+            </div>
+            <div>
+              <svg
+                aria-hidden="true"
+                width="23"
+                height="23"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="2.5" y="4" width="19" height="16" rx="3" />
+                <path d="m6 9 3 3-3 3m6 0h5" /></svg
+              ><strong>Live</strong><span>DNS diagnostics</span>
             </div>
           </div>
-        </div>
+        </section>
+        <section class="wrap paths-section">
+          <div class="eyebrow"><i></i> CURRICULUM</div>
+          <div class="section-heading">
+            <div>
+              <h2>Learning paths</h2>
+              <p>
+                Choose a starting point and work through the labs at your own
+                pace.
+              </p>
+            </div>
+            <a class="btn outline small" href="#school"
+              ><svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"
+                />
+              </svg>
+              View curriculum</a
+            >
+          </div>
+          <div class="path-grid">
+            <a class="path-card" href="#school/Foundations"
+              ><div class="path-art">
+                <img
+                  loading="lazy"
+                  src="/assets/images/network.webp"
+                  alt=""
+                /><span
+                  ><svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="8" y="2" width="8" height="6" rx="1" />
+                    <path d="M12 8v4M5 16v-4h14v4" />
+                    <rect x="2" y="16" width="6" height="5" rx="1" />
+                    <rect x="16" y="16" width="6" height="5" rx="1" /></svg
+                ></span>
+              </div>
+              <div class="path-info">
+                <h3>Network foundations</h3>
+                <p>
+                  Follow packets, read firewall rules, and trace a web request.
+                </p>
+              </div></a
+            ><a class="path-card" href="#school/Access%20%26%20web"
+              ><div class="path-art">
+                <img
+                  loading="lazy"
+                  src="/assets/images/auth.webp"
+                  alt=""
+                /><span
+                  ><svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5z" />
+                    <path d="m8.5 12 2.5 2.5 4.5-5" /></svg
+                ></span>
+              </div>
+              <div class="path-info">
+                <h3>Identity & web security</h3>
+                <p>
+                  Investigate authentication, application access, and phishing.
+                </p>
+              </div></a
+            ><a class="path-card" href="#school/Security%20operations"
+              ><div class="path-art">
+                <img loading="lazy" src="/assets/images/soc.webp" alt="" /><span
+                  ><svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="2.5" y="4" width="19" height="16" rx="3" />
+                    <path d="m6 9 3 3-3 3m6 0h5" /></svg
+                ></span>
+              </div>
+              <div class="path-info">
+                <h3>Security operations</h3>
+                <p>
+                  Triage alerts, preserve digital evidence, and restore service.
+                </p>
+              </div></a
+            >
+          </div>
+        </section>
         <section class="wrap lab-block">
           <div class="eyebrow">
             <i></i>
@@ -350,6 +446,7 @@
                     <input
                       name="phone"
                       type="tel"
+                      minlength="7"
                       required
                       maxlength="30"
                       autocomplete="tel"
@@ -400,13 +497,21 @@
                     <path d="m6 9 3 3-3 3m6 0h5" />
                   </svg>
                   Service terminal
+                  <span class="terminal-kind" id="terminal-kind">READY</span>
                 </div>
                 <pre id="service-output" aria-live="polite">
 Public security terminal ready.
+Sandbox shell: pwd, ls, cd, mkdir, whoami, ping
 Live DNS: check dns example.com
 Training reports: nmap demo or gobuster demo
 Type help for all commands.</pre
                 >
+                <div class="terminal-tools">
+                  <span role="status" id="terminal-state"></span
+                  ><button type="button" id="terminal-help">Help</button
+                  ><button type="button" id="terminal-copy">Copy output</button
+                  ><button type="button" id="terminal-clear">Clear</button>
+                </div>
                 <form id="service-command">
                   <label for="svc-input">student ~ $</label>
                   <input
@@ -531,9 +636,10 @@ Type help for all commands.</pre
           </div>
           <div class="section-heading">
             <div>
-              <h1>Network defense lab</h1>
+              <h1>Student workspace</h1>
               <p>
-                Explore 12 lessons in network defense, access control, incident response, and recovery.
+                Explore 12 lessons in network defense, access control, incident
+                response, and recovery.
               </p>
             </div>
             <div class="level">
@@ -591,7 +697,22 @@ Type help for all commands.</pre
               </div>
             </div>
           </div>
-          <div id="school-lab" data-member hidden></div>
+          <section id="academy-space" data-member hidden>
+            <nav class="workspace-tabs" aria-label="Student workspace">
+              <button data-view="overview">Dashboard</button
+              ><button data-view="lesson">Lesson lab</button
+              ><button data-view="exhibits">3D simulations</button>
+            </nav>
+            <section id="student-dashboard"></section>
+            <div id="school-lab" hidden></div>
+            <section id="explorer" hidden>
+              <label class="selector-label"
+                >Simulation library
+                <select id="simulation-choice"></select
+              ></label>
+              <div id="simulation-host"></div>
+            </section>
+          </section>
           <div class="save-note" data-member hidden>
             <svg
               aria-hidden="true"
@@ -693,8 +814,18 @@ Type help for all commands.</pre
           </article>
           <section class="sources">
             <h3>Learning references</h3>
-<a href="https://tryhackme.com/path/outline/cybersecurity101" target="_blank" rel="noreferrer">TryHackMe · Cyber Security 101 learning path</a>
-<a href="https://fieldwork-rho-swart.vercel.app/" target="_blank" rel="noreferrer">Fieldwork · Security checklist</a>
+            <a
+              href="https://tryhackme.com/path/outline/cybersecurity101"
+              target="_blank"
+              rel="noreferrer"
+              >TryHackMe · Cyber Security 101 learning path</a
+            >
+            <a
+              href="https://fieldwork-rho-swart.vercel.app/"
+              target="_blank"
+              rel="noreferrer"
+              >Fieldwork · Security checklist</a
+            >
             <a
               href="https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Transport_Layer_Security"
               target="_blank"
@@ -727,6 +858,7 @@ Type help for all commands.</pre
           CipherSchool
         </a>
         <span>Hands-on cybersecurity education</span>
+          <button type="button" id="background-motion" hidden>Pause background</button>
         <a href="#about/blog">Creator’s journal</a>
       </div>
     </footer>
@@ -948,7 +1080,7 @@ Type help for all commands.</pre
             <div class="lab-panel" role="tabpanel"></div>
           </div>
         </div>
-        <div class="timeline"></div>
+        <div class="timeline" aria-label="Lesson navigation"></div>
       </div>
     </template>
     <template id="request-row">
@@ -979,7 +1111,10 @@ Type help for all commands.</pre
         </svg>
         <span data-task></span>
       </div>
-      <div class="case-exercise" hidden><output aria-live="polite"></output><button type="button" class="btn small outline"></button></div>
+      <div class="case-exercise" hidden>
+        <output aria-live="polite"></output
+        ><button type="button" class="btn small outline"></button>
+      </div>
       <button class="btn small blue" data-quiz>Check understanding</button>
     </template>
     <template id="panel-quiz">
@@ -1019,6 +1154,52 @@ Type help for all commands.</pre
       <h4>Session activity</h4>
       <p class="activity"></p>
     </template>
+    <template id="sim-exhibit"
+      ><article class="exhibit">
+        <div class="exhibit-top">
+          <div class="eyebrow"><i></i> INTERACTIVE EXHIBIT</div>
+          <h3></h3>
+          <p class="sim-objective"></p>
+        </div>
+        <div class="exhibit-grid">
+          <div>
+            <div class="exhibit-stage"></div>
+            <div class="sim-controls">
+              <button data-play>Start</button
+              ><button data-next>Next step</button
+              ><button data-reset-sim>Reset</button
+              ><button data-replay>Replay</button
+              ><label
+                >Speed
+                <select data-speed>
+                  <option value=".5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                </select></label
+              >
+            </div>
+            <label class="selector-label"
+              >Inspect object
+              <select class="part-select"></select
+            ></label>
+            <p class="part-info"></p>
+          </div>
+          <div class="exhibit-details">
+            <div class="scenario-options"></div>
+            <pre class="example-record" hidden></pre>
+            <div class="tinylabel sim-step"></div>
+            <h4 class="sim-title"></h4>
+            <p class="step-note"></p>
+            <pre class="step-record"></pre>
+            <div class="sim-checks"></div>
+            <a
+              class="sim-reference text-link"
+              target="_blank"
+              rel="noreferrer"
+            ></a>
+          </div>
+        </div></article
+    ></template>
     <script type="module" src="script.js"></script>
   </body>
 </html>

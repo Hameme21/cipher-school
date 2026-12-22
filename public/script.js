@@ -1,7 +1,14 @@
+import { mountLandscape } from "./landscape.js";
+import { mountSchool } from "./school.js";
+import { mountModel } from "./viewer.js";
 import { icon } from "./icons.js";
 import { mountLab } from "./lab.js";
+import { createSandboxShell } from "./sandbox-shell.js";
+
+const serviceShell = createSandboxShell();
 
 const find = (selector) => document.querySelector(selector);
+mountLandscape(find("#network-landscape"), find("#background-motion"));
 const dialog = find("#auth");
 let student = null;
 let closeLab;
@@ -47,7 +54,7 @@ function showAuth(mode) {
       const result = await api(action, Object.fromEntries(new FormData(form)));
       student = result.user;
       dialog.close();
-      if (location.hash !== "#school") location.hash = "school";
+      if (!location.hash.startsWith("#school")) location.hash = "school";
       render();
     } catch (error) {
       form.querySelector(".error").textContent = error.message;
@@ -142,13 +149,33 @@ find("#service-command").onsubmit = async (event) => {
     output = find("#service-output");
   const command = input.value.trim();
   if (!command || button.disabled) return;
+  history.push(command);
+  if (history.length > 50) history.shift();
+  historyIndex = history.length;
+  draft = "";
+  find("#terminal-kind").textContent = /^check\s+dns/i.test(command)
+    ? "LIVE DNS"
+    : /^(nmap|gobuster|npm)\b/i.test(command) ||
+        serviceShell.hasCommand(command)
+      ? "SIMULATED"
+      : "CONSOLE";
   input.value = "";
   if (command.toLowerCase() === "clear") {
     output.textContent = "";
     return;
   }
-  output.textContent += "\n\n$ " + command + "\n";
+  const promptText = serviceShell.prompt();
+  output.textContent += "\n\n" + promptText + " " + command + "\n";
+  if (serviceShell.hasCommand(command)) {
+    const out = serviceShell.run(command);
+    if (out) output.textContent += out;
+    find("#service-command label").textContent = serviceShell.prompt();
+    input.focus();
+    output.scrollTop = output.scrollHeight;
+    return;
+  }
   input.disabled = button.disabled = true;
+  find("#terminal-state").textContent = "Running command…";
   try {
     output.textContent += (
       await api("terminal", {
@@ -160,42 +187,68 @@ find("#service-command").onsubmit = async (event) => {
     output.textContent += error.message;
   } finally {
     input.disabled = button.disabled = false;
+    find("#terminal-state").textContent = "";
     input.focus();
     output.scrollTop = output.scrollHeight;
   }
 };
 
-const artwork = find(".hero-art"),
-  motion = find(".motion-btn");
+const motion = find(".motion-btn");
+let heroModel = null,
+  heroPlaying = true;
 motion.onclick = () => {
-  const paused = artwork.classList.toggle("paused");
-  motion.innerHTML = icon(paused ? "play" : "pause", 13);
-  motion.title = motion.ariaLabel = paused
-    ? "Play campus animation"
-    : "Pause campus animation";
-  motion.setAttribute("aria-pressed", String(paused));
+  heroPlaying = !heroPlaying;
+  heroModel?.setPlaying(heroPlaying);
+  motion.innerHTML = icon(heroPlaying ? "pause" : "play", 13);
+  motion.ariaLabel = motion.title = heroPlaying
+    ? "Pause scene animation"
+    : "Play scene animation";
 };
-artwork.onpointermove = (event) => {
-  if (
-    artwork.classList.contains("paused") ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    return;
-  const rect = artwork.getBoundingClientRect();
-  artwork.style.setProperty(
-    "--rx",
-    ((event.clientY - rect.top) / rect.height - 0.5) * -4 + "deg",
+const root = document.documentElement;
+try {
+  root.dataset.theme =
+    localStorage.getItem("cipher-theme") === "light" ? "light" : "dark";
+} catch {
+  root.dataset.theme = "dark";
+}
+find("#theme-toggle").onclick = () => {
+  root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+  try {
+    localStorage.setItem("cipher-theme", root.dataset.theme);
+  } catch {}
+};
+const history = [],
+  input = find("#svc-input");
+let historyIndex = 0,
+  draft = "";
+input.onkeydown = (e) => {
+  if (!["ArrowUp", "ArrowDown"].includes(e.key) || !history.length) return;
+  e.preventDefault();
+  if (historyIndex === history.length) draft = input.value;
+  historyIndex = Math.max(
+    0,
+    Math.min(history.length, historyIndex + (e.key === "ArrowUp" ? -1 : 1)),
   );
-  artwork.style.setProperty(
-    "--ry",
-    ((event.clientX - rect.left) / rect.width - 0.5) * 5 + "deg",
-  );
+  input.value = history[historyIndex] ?? draft;
 };
-artwork.onpointerleave = () => {
-  artwork.style.removeProperty("--rx");
-  artwork.style.removeProperty("--ry");
+find("#terminal-help").onclick = () => {
+  if (!input.disabled) {
+    input.value = "help";
+    find("#service-command").requestSubmit();
+  }
 };
-
+find("#terminal-clear").onclick = () => {
+  find("#service-output").textContent = "";
+  find("#terminal-kind").textContent = "READY";
+};
+find("#terminal-copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(find("#service-output").textContent);
+    toast("Terminal output copied.");
+  } catch {
+    toast("Select the terminal output and copy it manually.");
+  }
+};
 function render() {
   closeLab?.();
   closeLab = null;
@@ -221,12 +274,26 @@ function render() {
   document.title = route[0].toUpperCase() + route.slice(1) + " · CipherSchool";
   document.body.classList.remove("nav-open");
   find("#mobile-nav").setAttribute("aria-expanded", "false");
-  if (route === "home" || (route === "school" && student)) {
-    closeLab = mountLab(find("#" + route + "-lab"), {
-      user: student,
-      api,
-      toast,
+  if (route === "home" && !heroModel)
+    heroModel = mountModel(find("#hero-stage"), {
+      name: "hero",
+      playing: heroPlaying,
     });
+  if (route !== "home" && heroModel) {
+    heroModel.destroy();
+    heroModel = null;
+  }
+  if (route === "home" || (route === "school" && student)) {
+    closeLab = (route === "school" ? mountSchool : mountLab)(
+      find("#" + route + "-lab"),
+      {
+        user: student,
+        full: route === "school",
+        initialPath: sub,
+        api,
+        toast,
+      },
+    );
   }
   if (route === "services") loadHistory();
   if (route === "about" && sub === "blog")

@@ -37,6 +37,19 @@ if (
       "COMMIT;",
   );
 }
+if (
+  !sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='quiz_attempts'",
+    )
+    .get()
+) {
+  sqlite.exec(
+    "BEGIN;" +
+      readFileSync(resolve(base, "drizzle/0002_quiz_attempts.sql"), "utf8") +
+      "COMMIT;",
+  );
+}
 const db = {
   prepare(query) {
     const stmt = sqlite.prepare(query);
@@ -56,6 +69,7 @@ const types = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".webp": "image/webp",
+  ".glb": "model/gltf-binary",
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
 };
@@ -66,21 +80,40 @@ const port = Number(process.env.PORT || 3000);
 http
   .createServer(async (req, res) => {
     try {
+      const trustProxy = process.env.CIPHER_TRUST_PROXY === "1";
       const proto =
-        (req.headers["x-forwarded-proto"] || "http").split(",")[0].trim() ===
-        "https"
+        ((trustProxy && req.headers["x-forwarded-proto"]) || "http")
+          .split(",")[0]
+          .trim() === "https"
           ? "https"
           : "http";
       const host = (
-        req.headers["x-forwarded-host"] ||
+        (trustProxy && req.headers["x-forwarded-host"]) ||
         req.headers.host ||
         "localhost:" + port
       )
         .split(",")[0]
         .trim();
       const url = new URL(req.url, proto + "://" + host);
+      const clientIp = trustProxy
+        ? String(
+            req.headers["cf-connecting-ip"] ||
+              String(req.headers["x-forwarded-for"] || "").split(",")[0] ||
+              req.socket.remoteAddress ||
+              "",
+          ).trim()
+        : req.socket.remoteAddress;
       res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("X-Frame-Options", "DENY");
       res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+      res.setHeader(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=()",
+      );
+      res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      );
       if (url.pathname.startsWith("/api/")) {
         let raw = "";
         for await (const chunk of req) {
@@ -95,7 +128,7 @@ http
           headers: req.headers,
           body: ["GET", "HEAD"].includes(req.method) ? undefined : raw,
         });
-        const result = await api(request, db, req.socket.remoteAddress, lookup);
+        const result = await api(request, db, clientIp, lookup);
         res.writeHead(result.status, Object.fromEntries(result.headers));
         res.end(await result.text());
         return;

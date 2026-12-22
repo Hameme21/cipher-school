@@ -15,6 +15,13 @@
       "when": 1795641700000,
       "tag": "0001_public_services",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795770000000,
+      "tag": "0002_quiz_attempts",
+      "breakpoints": true
     }
   ]
 }
