@@ -63,16 +63,59 @@ async function throttle(db, key, limit, window) {
     .first();
   return count.count > limit;
 }
-export async function api(req, db, clientKey = "local", lookup = checkDomain) {
+export async function api(
+  req,
+  db,
+  clientKey = "local",
+  lookup = checkDomain,
+  options = {},
+) {
+  const allowedOrigins = Array.isArray(options?.allowedOrigins)
+    ? options.allowedOrigins
+    : [];
+  const origin = req.headers.get("origin");
+  const corsAllowed = Boolean(origin && allowedOrigins.includes(origin));
+  const corsHeaders = corsAllowed
+    ? {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Credentials": "true",
+        Vary: "Origin",
+      }
+    : null;
+
+  if (req.method === "OPTIONS") {
+    if (corsAllowed) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          ...corsHeaders,
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Max-Age": "600",
+        },
+      });
+    }
+    return reply({ error: "Method unavailable." }, 405);
+  }
+
+  const res = await handleApi(req, db, clientKey, lookup, allowedOrigins);
+  if (!corsHeaders) return res;
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(corsHeaders)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
+
+async function handleApi(req, db, clientKey, lookup, allowedOrigins) {
   const u = new URL(req.url),
     route = u.pathname.slice(5),
     post = req.method === "POST";
   if (req.method !== "GET" && !post)
     return reply({ error: "Method unavailable." }, 405);
+  if (route === "health" && !post) return reply({ ok: true });
   let body = {};
   if (post) {
     const origin = req.headers.get("origin");
-    if (origin && origin !== u.origin)
+    if (origin && origin !== u.origin && !allowedOrigins.includes(origin))
       return reply(
         { error: "Please submit this form from CipherSchool." },
         403,

@@ -7,6 +7,7 @@ import { lessons } from "../public/lab.js";
 import { modules } from "../public/curriculum.js";
 import { simulations } from "../public/js/simulations/index.js";
 import { createSandboxShell } from "../public/sandbox-shell.js";
+import { proxyApiRequest } from "../api/proxy.mjs";
 
 const file = (name) => readFileSync(new URL("../" + name, import.meta.url));
 
@@ -152,7 +153,99 @@ test("Sandbox shell supports cd, ls, mkdir, pwd, whoami, ping, cat, and touch sa
     for (const word of ["pwd", "whoami", "ls", "cd", "mkdir", "ping"]) {
       assert.match(output, new RegExp("\\b" + word + "\\b"));
     }
+
+    const health = await api(new Request("http://localhost/api/health"), db);
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { ok: true });
+
+    const allowed = ["https://cipher-school.vercel.app"];
+    const preflight = await api(
+      new Request("https://api.example.com/api/login", {
+        method: "OPTIONS",
+        headers: { Origin: "https://cipher-school.vercel.app" },
+      }),
+      db,
+      "local",
+      undefined,
+      { allowedOrigins: allowed },
+    );
+    assert.equal(preflight.status, 204);
+    assert.equal(
+      preflight.headers.get("access-control-allow-origin"),
+      "https://cipher-school.vercel.app",
+    );
+
+    const blocked = await api(
+      new Request("https://api.example.com/api/login", {
+        method: "POST",
+        headers: {
+          Origin: "https://evil.example",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email: "a@b.com", password: "x" }),
+      }),
+      db,
+      "local",
+      undefined,
+      { allowedOrigins: allowed },
+    );
+    assert.equal(blocked.status, 403);
   } finally {
     sqlite.close();
   }
+});
+
+test("Vercel API proxy validates BACKEND_URL, paths, and forwards Set-Cookie", async () => {
+  const unconfigured = await proxyApiRequest(
+    new Request("https://cipher-school.vercel.app/api/proxy?path=health"),
+    "",
+  );
+  assert.equal(unconfigured.status, 503);
+
+  const insecureBackend = await proxyApiRequest(
+    new Request("https://cipher-school.vercel.app/api/proxy?path=health"),
+    "http://example.com",
+  );
+  assert.equal(insecureBackend.status, 503);
+
+  const badPath = await proxyApiRequest(
+    new Request("https://cipher-school.vercel.app/api/proxy?path=../etc/passwd"),
+    "https://cipherschool-api.onrender.com",
+  );
+  assert.equal(badPath.status, 404);
+
+  const loopPath = await proxyApiRequest(
+    new Request("https://cipher-school.vercel.app/api/proxy?path=proxy"),
+    "https://cipherschool-api.onrender.com",
+  );
+  assert.equal(loopPath.status, 404);
+
+  let forwardedUrl = "";
+  let forwardedOrigin = "";
+  const ok = await proxyApiRequest(
+    new Request("https://cipher-school.vercel.app/api/proxy?path=login", {
+      method: "POST",
+      headers: {
+        Origin: "https://cipher-school.vercel.app",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: "demo@cipherschool.test", password: "x" }),
+    }),
+    "https://cipherschool-api.onrender.com",
+    async (url, init) => {
+      forwardedUrl = String(url);
+      forwardedOrigin = init.headers.get("origin");
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Set-Cookie": "cipher_session=abc; HttpOnly; SameSite=Lax; Path=/; Secure",
+        },
+      });
+    },
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(forwardedUrl, "https://cipherschool-api.onrender.com/api/login");
+  assert.equal(forwardedOrigin, "https://cipher-school.vercel.app");
+  assert.match(ok.headers.get("set-cookie") || "", /cipher_session=abc/);
 });

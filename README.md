@@ -42,3 +42,16 @@ restrict,command="/usr/bin/node /opt/cipherschool/ssh-command.mjs" ssh-ed25519 Y
 On the Node app host, install the OpenSSH client. Configure a host alias with HostName, User, IdentityFile, IdentitiesOnly yes, and a known_hosts entry verified against the remote host fingerprint. Set CIPHER_SSH_HOST to that alias before starting Node. If using a dedicated SSH config file, set CIPHER_SSH_CONFIG to its absolute path. Store the private key outside the repository.
 
 The browser submits a DNS lookup over HTTPS. The Node server sends only a validated domain on SSH stdin to the fixed handler. Test with `status` and `check dns example.com`. A failed SSH connection returns an error. The Sites Worker build uses HTTPS directly, so deploying it requires no SSH credentials.
+
+## Deploying frontend on Vercel and backend on Render
+
+1. **Deploy the backend on Render** using [render.yaml](render.yaml):
+   - Create a new Blueprint or Web Service in Render from this GitHub repository (`Hameme21/cipher-school`).
+   - Render uses `node backend/server.mjs`, `HOST=0.0.0.0`, `CIPHER_TRUST_PROXY=1`, Node `22.13.0`, and health check `/api/health`.
+   - Note: Render's Free plan uses an ephemeral filesystem (`/tmp/cipherschool-data`); attach a persistent disk (Starter plan or higher) and point `CIPHER_DATA_DIR` to its mount path to keep SQLite data across restarts.
+2. **Deploy the frontend on Vercel** using [vercel.json](vercel.json) and [api/proxy.mjs](api/proxy.mjs):
+   - Import the GitHub repository into Vercel.
+   - Add the environment variable `BACKEND_URL` set to your Render backend URL (for example, `https://cipherschool-api.onrender.com`) and deploy.
+   - Vercel serves `public/` statically and proxies `/api/*` through `/api/proxy` on the same origin so `HttpOnly; SameSite=Lax; Secure` session cookies work cleanly.
+3. **Allow the Vercel origin on Render:**
+   - Set `FRONTEND_ORIGIN` in Render's environment variables to your Vercel URL (for example, `https://cipher-school.vercel.app`) so `POST` origin checks and CORS allow your frontend.

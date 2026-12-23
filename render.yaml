@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: cipherschool-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node backend/server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: CIPHER_TRUST_PROXY
+        value: "1"
+      - key: CIPHER_DATA_DIR
+        value: /tmp/cipherschool-data
+      - key: FRONTEND_ORIGIN
+        sync: false

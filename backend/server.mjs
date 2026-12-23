@@ -77,6 +77,21 @@ const lookup = process.env.CIPHER_SSH_HOST
   ? createSshLookup(process.env.CIPHER_SSH_HOST)
   : undefined;
 const port = Number(process.env.PORT || 3000);
+const hostAddr = process.env.HOST || "127.0.0.1";
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || "")
+  .split(",")
+  .map((item) => item.trim())
+  .filter(Boolean)
+  .flatMap((item) => {
+    try {
+      const parsed = new URL(item);
+      return ["http:", "https:"].includes(parsed.protocol)
+        ? [parsed.origin]
+        : [];
+    } catch {
+      return [];
+    }
+  });
 http
   .createServer(async (req, res) => {
     try {
@@ -114,6 +129,12 @@ http
         "Content-Security-Policy",
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
       );
+      if (proto === "https") {
+        res.setHeader(
+          "Strict-Transport-Security",
+          "max-age=31536000; includeSubDomains",
+        );
+      }
       if (url.pathname.startsWith("/api/")) {
         let raw = "";
         for await (const chunk of req) {
@@ -126,10 +147,23 @@ http
         const request = new Request(url, {
           method: req.method,
           headers: req.headers,
-          body: ["GET", "HEAD"].includes(req.method) ? undefined : raw,
+          body: ["GET", "HEAD", "OPTIONS"].includes(req.method)
+            ? undefined
+            : raw,
         });
-        const result = await api(request, db, clientIp, lookup);
-        res.writeHead(result.status, Object.fromEntries(result.headers));
+        const result = await api(request, db, clientIp, lookup, {
+          allowedOrigins,
+        });
+        const headers = {};
+        for (const [k, v] of result.headers) {
+          if (k.toLowerCase() !== "set-cookie") headers[k] = v;
+        }
+        const setCookies =
+          typeof result.headers.getSetCookie === "function"
+            ? result.headers.getSetCookie()
+            : [];
+        if (setCookies.length) headers["Set-Cookie"] = setCookies;
+        res.writeHead(result.status, headers);
         res.end(await result.text());
         return;
       }
@@ -157,6 +191,6 @@ http
       res.writeHead(500).end("Request could not be completed.");
     }
   })
-  .listen(port, "127.0.0.1", () =>
-    console.log("CipherSchool: http://localhost:" + port),
+  .listen(port, hostAddr, () =>
+    console.log("CipherSchool: http://" + hostAddr + ":" + port),
   );
