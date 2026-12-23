@@ -77,7 +77,8 @@ const lookup = process.env.CIPHER_SSH_HOST
   ? createSshLookup(process.env.CIPHER_SSH_HOST)
   : undefined;
 const port = Number(process.env.PORT || 3000);
-const hostAddr = process.env.HOST || "127.0.0.1";
+const hostAddr =
+  process.env.HOST || (process.env.RENDER ? "0.0.0.0" : "127.0.0.1");
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || "")
   .split(",")
   .map((item) => item.trim())
@@ -95,7 +96,9 @@ const allowedOrigins = (process.env.FRONTEND_ORIGIN || "")
 http
   .createServer(async (req, res) => {
     try {
-      const trustProxy = process.env.CIPHER_TRUST_PROXY === "1";
+      const trustProxy =
+        process.env.CIPHER_TRUST_PROXY === "1" ||
+        (Boolean(process.env.RENDER) && process.env.CIPHER_TRUST_PROXY !== "0");
       const proto =
         ((trustProxy && req.headers["x-forwarded-proto"]) || "http")
           .split(",")[0]
